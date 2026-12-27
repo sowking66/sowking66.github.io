@@ -6,23 +6,25 @@
 <title>多功能應用</title>
 <meta name="description" content="wei 的多功能應用中心">
 <style>
-  :root{color-scheme:light dark}
   *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;background:#0f172a;color:#f8fafc;padding:24px 16px 48px}
-  main{max-width:480px;margin:0 auto}
-  h1{font-size:28px;margin:8px 0 4px}
-  .sub{color:#94a3b8;font-size:14px;margin:0 0 20px}
-  a.app{display:block;padding:14px 16px;margin:10px 0;border-radius:12px;background:rgba(255,255,255,.08);color:#f8fafc;text-decoration:none;font-size:17px}
-  a.app:active{background:rgba(255,255,255,.16)}
-  a.app small{display:block;color:#94a3b8;font-size:13px;margin-top:2px;word-break:break-all}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#0f172a,#1e3a5f);color:#f8fafc;min-height:100vh;padding:28px 16px 48px}
+  main{max-width:560px;margin:0 auto}
+  h1{font-size:30px;margin:0}
+  .sub{color:#94a3b8;font-size:14px;margin:6px 0 20px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  a.app{display:block;padding:18px 14px;border-radius:16px;background:rgba(255,255,255,.09);color:#f8fafc;text-decoration:none;font-size:17px;font-weight:600;min-height:86px}
+  a.app:active{background:rgba(255,255,255,.18)}
+  a.app small{display:block;color:#94a3b8;font-size:12px;font-weight:400;margin-top:6px;word-break:break-all}
   .empty{color:#94a3b8;line-height:1.7}
+  .foot{margin-top:28px;color:#64748b;font-size:13px;line-height:1.8}
 </style>
 </head>
 <body>
 <main>
   <h1>多功能應用</h1>
-  <p class="sub">sowking66.github.io</p>
-  <div id="list"><p class="empty">載入中…</p></div>
+  <p class="sub">sowking66.github.io · 點應用直接打開，資料雲端同步</p>
+  <div class="grid" id="list"><p class="empty">載入中…</p></div>
+  <p class="foot">新增子資料夾 HTML 後，這裡會自動出現新應用。</p>
 </main>
 <script>
 fetch("https://api.github.com/repos/sowking66/sowking66.github.io/git/trees/main?recursive=1")
@@ -32,16 +34,15 @@ fetch("https://api.github.com/repos/sowking66/sowking66.github.io/git/trees/main
       f.type === "blob" && /\.html?$/i.test(f.path) && f.path !== "index.html");
     const list = document.getElementById("list");
     if (!files.length) {
-      list.innerHTML = '<p class="empty">還沒有應用。新增子資料夾 HTML 後會自動出現在這裡。</p>';
+      list.innerHTML = '<p class="empty">還沒有應用。</p>';
       return;
     }
     list.innerHTML = "";
-    files.forEach((f, i) => {
+    files.forEach(f => {
       const a = document.createElement("a");
       a.className = "app";
       a.href = f.path.split("/").map(encodeURIComponent).join("/");
-      const name = f.path.split("/").pop().replace(/\.html?$/i, "");
-      a.textContent = (i + 1) + ". " + name;
+      a.textContent = f.path.split("/").pop().replace(/\.html?$/i, "");
       const s = document.createElement("small");
       s.textContent = f.path;
       a.appendChild(s);
