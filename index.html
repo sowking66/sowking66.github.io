@@ -3,56 +3,129 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>多功能應用</title>
-<meta name="description" content="wei 的多功能應用中心">
+<title>多功能應用檔案中心</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#0f172a,#1e3a5f);color:#f8fafc;min-height:100vh;padding:28px 16px 48px}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;background:#0f172a;color:#f8fafc;padding:20px 14px 48px}
   main{max-width:560px;margin:0 auto}
-  h1{font-size:30px;margin:0}
-  .sub{color:#94a3b8;font-size:14px;margin:6px 0 20px}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  a.app{display:block;padding:18px 14px;border-radius:16px;background:rgba(255,255,255,.09);color:#f8fafc;text-decoration:none;font-size:17px;font-weight:600;min-height:86px}
-  a.app:active{background:rgba(255,255,255,.18)}
-  a.app small{display:block;color:#94a3b8;font-size:12px;font-weight:400;margin-top:6px;word-break:break-all}
-  .empty{color:#94a3b8;line-height:1.7}
-  .foot{margin-top:28px;color:#64748b;font-size:13px;line-height:1.8}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:#94a3b8;font-size:13px;margin:0 0 16px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px}
+  .tabs button{flex:1;padding:9px;border:0;border-radius:10px;background:rgba(255,255,255,.09);color:#cbd5e1;font:inherit;font-size:15px}
+  .tabs button.on{background:#2563eb;color:#fff;font-weight:700}
+  .bar{display:flex;gap:8px;margin-bottom:12px}
+  .bar input{flex:1;padding:10px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font:inherit}
+  .bar select{padding:10px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font:inherit}
+  .item{display:flex;align-items:center;gap:10px;padding:13px 12px;margin:8px 0;border-radius:12px;background:rgba(255,255,255,.07)}
+  .item .info{flex:1;min-width:0}
+  .item .name{font-size:16px;font-weight:600;word-break:break-all}
+  .item .meta{color:#94a3b8;font-size:12px;margin-top:2px;word-break:break-all}
+  .item button{border:0;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;background:#2563eb;color:#fff}
+  .item .star{background:transparent;color:#64748b;font-size:20px;padding:4px 6px}
+  .item .star.on{color:#facc15}
+  .empty{color:#94a3b8;line-height:1.7;padding:12px 2px}
 </style>
 </head>
 <body>
 <main>
-  <h1>多功能應用</h1>
-  <p class="sub">sowking66.github.io · 點應用直接打開，資料雲端同步</p>
-  <div class="grid" id="list"><p class="empty">載入中…</p></div>
-  <p class="foot">新增子資料夾 HTML 後，這裡會自動出現新應用。</p>
+  <h1>多功能應用檔案中心</h1>
+  <p class="sub">sowking66.github.io · 點開啟直接用，資料雲端同步</p>
+  <div class="tabs">
+    <button data-tab="all" class="on">全部</button>
+    <button data-tab="fav">收藏</button>
+    <button data-tab="recent">最近</button>
+  </div>
+  <div class="bar">
+    <input id="q" placeholder="搜尋應用…">
+    <select id="sort">
+      <option value="name">名稱</option>
+      <option value="size">大小</option>
+      <option value="type">類型</option>
+    </select>
+  </div>
+  <div id="list"><p class="empty">讀取中…</p></div>
 </main>
 <script>
+let files = [], tab = "all";
+const favs = new Set(JSON.parse(localStorage.getItem("favApps") || "[]"));
+let recent = JSON.parse(localStorage.getItem("recentApps") || "[]");
+const $ = id => document.getElementById(id);
+
+function fmtSize(n) {
+  if (!n && n !== 0) return "";
+  return n < 1024 ? n + " B" : (n / 1024).toFixed(1) + " KB";
+}
+
+function render() {
+  let items = files.filter(f =>
+    f.path.toLowerCase().includes($("q").value.trim().toLowerCase()));
+  if (tab === "fav") items = items.filter(f => favs.has(f.path));
+  if (tab === "recent") {
+    const order = new Map(recent.map((p, i) => [p, i]));
+    items = items.filter(f => order.has(f.path))
+                 .sort((a, b) => order.get(a.path) - order.get(b.path));
+  } else if ($("sort").value === "size") {
+    items.sort((a, b) => (b.size || 0) - (a.size || 0));
+  } else if ($("sort").value === "type") {
+    items.sort((a, b) => a.path.split(".").pop().localeCompare(b.path.split(".").pop()));
+  } else {
+    items.sort((a, b) => a.path.localeCompare(b.path, "zh-Hant"));
+  }
+  const list = $("list");
+  list.innerHTML = "";
+  if (!items.length) {
+    list.innerHTML = '<p class="empty">' +
+      (tab === "fav" ? "還沒有收藏，點星星加入。" :
+       tab === "recent" ? "還沒有最近開啟的應用。" : "找不到應用。") + "</p>";
+    return;
+  }
+  items.forEach(f => {
+    const row = document.createElement("div"); row.className = "item";
+    const star = document.createElement("button");
+    star.className = "star" + (favs.has(f.path) ? " on" : "");
+    star.textContent = "★";
+    star.onclick = () => {
+      favs.has(f.path) ? favs.delete(f.path) : favs.add(f.path);
+      localStorage.setItem("favApps", JSON.stringify([...favs]));
+      render();
+    };
+    const info = document.createElement("div"); info.className = "info";
+    const name = document.createElement("div"); name.className = "name";
+    name.textContent = f.path.split("/").pop().replace(/\.html?$/i, "");
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.textContent = f.path + (f.size != null ? " · " + fmtSize(f.size) : "") + " · HTML";
+    info.append(name, meta);
+    const open = document.createElement("button");
+    open.textContent = "開啟";
+    open.onclick = () => {
+      recent = [f.path, ...recent.filter(p => p !== f.path)].slice(0, 20);
+      localStorage.setItem("recentApps", JSON.stringify(recent));
+      location.href = f.path.split("/").map(encodeURIComponent).join("/");
+    };
+    row.append(star, info, open);
+    list.appendChild(row);
+  });
+}
+
+document.querySelectorAll(".tabs button").forEach(b => {
+  b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll(".tabs button").forEach(x =>
+      x.classList.toggle("on", x === b));
+    render();
+  };
+});
+$("q").oninput = render;
+$("sort").onchange = render;
+
 fetch("https://api.github.com/repos/sowking66/sowking66.github.io/git/trees/main?recursive=1")
   .then(r => r.json())
   .then(d => {
-    const files = (d.tree || []).filter(f =>
+    files = (d.tree || []).filter(f =>
       f.type === "blob" && /\.html?$/i.test(f.path) && f.path !== "index.html");
-    const list = document.getElementById("list");
-    if (!files.length) {
-      list.innerHTML = '<p class="empty">還沒有應用。</p>';
-      return;
-    }
-    list.innerHTML = "";
-    files.forEach(f => {
-      const a = document.createElement("a");
-      a.className = "app";
-      a.href = f.path.split("/").map(encodeURIComponent).join("/");
-      a.textContent = f.path.split("/").pop().replace(/\.html?$/i, "");
-      const s = document.createElement("small");
-      s.textContent = f.path;
-      a.appendChild(s);
-      list.appendChild(a);
-    });
+    render();
   })
-  .catch(() => {
-    document.getElementById("list").innerHTML =
-      '<p class="empty">清單載入失敗，重新整理試試。</p>';
-  });
+  .catch(() => { $("list").innerHTML = '<p class="empty">讀取失敗，重新整理試試。</p>'; });
 </script>
 </body>
 </html>
