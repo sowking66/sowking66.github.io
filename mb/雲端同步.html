@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雲端同步</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang TC",sans-serif;background:#0f172a;color:#f8fafc;padding:24px 16px}
+  main{max-width:480px;margin:0 auto}
+  label{display:block;margin:12px 0 4px;font-size:14px;color:#94a3b8}
+  input,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font:inherit}
+  textarea{min-height:160px}
+  button{margin-top:14px;padding:10px 20px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit}
+  .msg{color:#94a3b8;font-size:14px;min-height:1.5em}
+  a{color:#93c5fd}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>雲端同步範例</h1>
+  <section id="loginView">
+    <p class="msg">用多功能應用的帳號密碼登錄，資料存 Cloudflare 後端，換裝置也看得到。</p>
+    <label>帳號</label><input id="user" autocomplete="username">
+    <label>密碼</label><input id="password" type="password" autocomplete="current-password">
+    <p class="msg" id="loginMsg"></p>
+    <button id="loginBtn">登錄</button>
+  </section>
+  <section id="noteView" hidden>
+    <label>筆記（打字自動雲端同步）</label>
+    <textarea id="note" placeholder="在這裡打字…"></textarea>
+    <p class="msg" id="saveMsg"></p>
+    <button id="logoutBtn">登出</button>
+  </section>
+  <p><a href="../">← 回多功能應用</a></p>
+</main>
+<script>
+const API = "https://all.sowking66.workers.dev";
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem("syncToken") || "";
+
+async function api(path, options = {}) {
+  const res = await fetch(API + path, {
+    headers: { "content-type": "application/json",
+               ...(token ? { authorization: "Bearer " + token } : {}) },
+    ...options,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "發生錯誤");
+  return data;
+}
+
+async function loadNote() {
+  const d = await api("/api/sync/demo-note");
+  $("note").value = (d.data && d.data.text) || "";
+  $("loginView").hidden = true;
+  $("noteView").hidden = false;
+  $("saveMsg").textContent = "已從雲端載入";
+}
+
+$("loginBtn").onclick = async () => {
+  try {
+    const d = await api("/api/login", { method: "POST",
+      body: JSON.stringify({ user: $("user").value, password: $("password").value }) });
+    token = d.token;
+    localStorage.setItem("syncToken", token);
+    await loadNote();
+  } catch (e) { $("loginMsg").textContent = e.message; }
+};
+
+let timer;
+$("note").oninput = () => {
+  $("saveMsg").textContent = "同步中…";
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    try {
+      const d = await api("/api/sync/demo-note", { method: "PUT",
+        body: JSON.stringify({ data: { text: $("note").value } }) });
+      $("saveMsg").textContent = "已同步 " + new Date(d.savedAt).toLocaleTimeString();
+    } catch (e) { $("saveMsg").textContent = "同步失敗：" + e.message; }
+  }, 600);
+};
+
+$("logoutBtn").onclick = () => {
+  token = ""; localStorage.removeItem("syncToken");
+  $("noteView").hidden = true; $("loginView").hidden = false;
+};
+
+if (token) loadNote().catch(() => { token = ""; localStorage.removeItem("syncToken"); });
+</script>
+</body>
+</html>
