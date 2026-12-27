@@ -117,6 +117,46 @@ document.querySelectorAll(".tabs button").forEach(b => {
 $("q").oninput = render;
 $("sort").onchange = render;
 
+// ---- 共用 API Key：存 localStorage（同網域所有應用可讀）＋雲端同步 ----
+const API = "https://all.sowking66.workers.dev";
+let syncToken = localStorage.getItem("syncToken") || "";
+$("keyBtn").onclick = () => {
+  $("keyBox").hidden = !$("keyBox").hidden;
+  $("keyInput").value = localStorage.getItem("sharedApiKey") || "";
+  $("loginBox").hidden = Boolean(syncToken);
+  $("keyMsg").textContent = syncToken ? "已登錄，儲存後會同步到雲端" : "尚未登錄";
+};
+$("keyShow").onclick = () => {
+  $("keyInput").type = $("keyInput").type === "password" ? "text" : "password";
+};
+$("keySave").onclick = async () => {
+  const key = $("keyInput").value.trim();
+  try {
+    if (!syncToken) {
+      const r = await fetch(API + "/api/login", { method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ user: $("loginUser").value, password: $("loginPw").value }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "登錄失敗");
+      syncToken = d.token;
+      localStorage.setItem("syncToken", syncToken);
+      $("loginBox").hidden = true;
+    }
+    localStorage.setItem("sharedApiKey", key);
+    const r = await fetch(API + "/api/sync/settings", { method: "PUT",
+      headers: { "content-type": "application/json", authorization: "Bearer " + syncToken },
+      body: JSON.stringify({ data: { apiKey: key } }) });
+    if (!r.ok) throw new Error("雲端同步失敗");
+    $("keyMsg").textContent = key ? "已儲存並同步，所有應用共用這一支" : "已清除";
+  } catch (e) { $("keyMsg").textContent = e.message; }
+};
+if (syncToken) {
+  fetch(API + "/api/sync/settings", { headers: { authorization: "Bearer " + syncToken } })
+    .then(r => r.json())
+    .then(d => { if (d.data && d.data.apiKey) localStorage.setItem("sharedApiKey", d.data.apiKey); })
+    .catch(() => {});
+}
+
 fetch("https://api.github.com/repos/sowking66/sowking66.github.io/git/trees/main?recursive=1")
   .then(r => r.json())
   .then(d => {
