@@ -86,7 +86,7 @@ function render() {
     star.textContent = "★";
     const info = document.createElement("div"); info.className = "info";
     const name = document.createElement("div"); name.className = "name";
-    name.textContent = f.path.split("/").pop().replace(/\.html?$/i, "");
+    name.textContent = f.name || f.path.split("/").pop().replace(/\.html?$/i, "");
     const meta = document.createElement("div"); meta.className = "meta";
     meta.textContent = f.desc || "讀取功能說明中…";
     info.append(name, meta);
@@ -157,24 +157,21 @@ if (syncToken) {
     .catch(() => {});
 }
 
-fetch("https://api.github.com/repos/sowking66/sowking66.github.io/git/trees/main?recursive=1")
-  .then(r => r.json())
-  .then(d => {
-    files = (d.tree || []).filter(f =>
-      f.type === "blob" && /\.html?$/i.test(f.path) && f.path !== "index.html");
-    render();
-    files.forEach(f => {
-      fetch(f.path.split("/").map(encodeURIComponent).join("/"))
-        .then(r => r.text())
-        .then(html => {
-          const m = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i);
-          f.desc = m ? m[1] : "點開使用";
-          render();
-        })
-        .catch(() => { f.desc = "點開使用"; render(); });
-    });
-  })
-  .catch(() => { $("list").innerHTML = '<p class="empty">讀取失敗，重新整理試試。</p>'; });
+// 先讀同站 apps.json（無流量限制），失敗才用 GitHub API
+fetch("apps.json?v=" + Date.now())
+  .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+  .then(list => { files = list; render(); })
+  .catch(() => {
+    fetch("https://api.github.com/repos/sowking66/sowking66.github.io/git/trees/main?recursive=1")
+      .then(r => r.json())
+      .then(d => {
+        files = (d.tree || []).filter(f =>
+          f.type === "blob" && /\.html?$/i.test(f.path) && f.path !== "index.html");
+        files.forEach(f => { f.desc = "點開使用"; });
+        render();
+      })
+      .catch(() => { $("list").innerHTML = '<p class="empty">讀取失敗，重新整理試試。</p>'; });
+  });
 </script>
 <script>
 // 鎖定縮放（iOS Safari 會忽略 user-scalable，改用手勢攔截）
