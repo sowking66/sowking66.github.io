@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>多功能應用檔案中心</title>
 <style>
   *{box-sizing:border-box}
@@ -16,7 +16,7 @@
   .bar{display:flex;gap:8px;margin-bottom:12px}
   .bar input{flex:1;padding:10px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font:inherit}
   .bar select{padding:10px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font:inherit}
-  .item{display:flex;align-items:center;gap:10px;padding:13px 12px;margin:8px 0;border-radius:12px;background:rgba(255,255,255,.07)}
+  .item{cursor:pointer;display:flex;align-items:center;gap:10px;padding:13px 12px;margin:8px 0;border-radius:12px;background:rgba(255,255,255,.07)}
   .item .info{flex:1;min-width:0}
   .item .name{font-size:16px;font-weight:600;word-break:break-all}
   .item .meta{color:#94a3b8;font-size:12px;margin-top:2px;word-break:break-all}
@@ -84,25 +84,24 @@ function render() {
     const star = document.createElement("button");
     star.className = "star" + (favs.has(f.path) ? " on" : "");
     star.textContent = "★";
-    star.onclick = () => {
-      favs.has(f.path) ? favs.delete(f.path) : favs.add(f.path);
-      localStorage.setItem("favApps", JSON.stringify([...favs]));
-      render();
-    };
     const info = document.createElement("div"); info.className = "info";
     const name = document.createElement("div"); name.className = "name";
     name.textContent = f.path.split("/").pop().replace(/\.html?$/i, "");
     const meta = document.createElement("div"); meta.className = "meta";
-    meta.textContent = f.path + (f.size != null ? " · " + fmtSize(f.size) : "") + " · HTML";
+    meta.textContent = f.desc || "讀取功能說明中…";
     info.append(name, meta);
-    const open = document.createElement("button");
-    open.textContent = "開啟";
-    open.onclick = () => {
+    row.onclick = () => {
       recent = [f.path, ...recent.filter(p => p !== f.path)].slice(0, 20);
       localStorage.setItem("recentApps", JSON.stringify(recent));
       location.href = f.path.split("/").map(encodeURIComponent).join("/");
     };
-    row.append(star, info, open);
+    star.onclick = (e) => {
+      e.stopPropagation();
+      favs.has(f.path) ? favs.delete(f.path) : favs.add(f.path);
+      localStorage.setItem("favApps", JSON.stringify([...favs]));
+      render();
+    };
+    row.append(star, info);
     list.appendChild(row);
   });
 }
@@ -124,6 +123,16 @@ fetch("https://api.github.com/repos/sowking66/sowking66.github.io/git/trees/main
     files = (d.tree || []).filter(f =>
       f.type === "blob" && /\.html?$/i.test(f.path) && f.path !== "index.html");
     render();
+    files.forEach(f => {
+      fetch(f.path.split("/").map(encodeURIComponent).join("/"))
+        .then(r => r.text())
+        .then(html => {
+          const m = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i);
+          f.desc = m ? m[1] : "點開使用";
+          render();
+        })
+        .catch(() => { f.desc = "點開使用"; render(); });
+    });
   })
   .catch(() => { $("list").innerHTML = '<p class="empty">讀取失敗，重新整理試試。</p>'; });
 </script>
